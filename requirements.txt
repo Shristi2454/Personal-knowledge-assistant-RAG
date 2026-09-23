@@ -1,0 +1,15 @@
+# Core (offline mode — no API keys needed)
+numpy>=1.24
+scikit-learn>=1.3
+
+# Optional: better local embeddings (EMBEDDER=sentence-transformers)
+# sentence-transformers>=2.2
+
+# Optional: OpenAI embeddings/generation (EMBEDDER=openai, GENERATOR=openai)
+# openai>=1.0
+
+# Optional: Claude generation (GENERATOR=anthropic)
+# anthropic>=0.25
+
+# Dev
+pytest>=7.4
