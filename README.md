@@ -85,7 +85,20 @@ python cli.py ingest path/to/your_notes.md
 
 # Ask a question against whatever's been ingested
 python cli.py ask "What does this document say about X?"
+
+# Only use chunks above a similarity score (useful with neural embedders)
+python cli.py ask "..." --min_score 0.25
 ```
+
+Each `ingest` adds to the knowledge base rather than replacing it. The
+knowledge base lives in `.pka_store/` next to `cli.py` (override with the
+`PKA_STORE` variable); delete that folder to start over. It is built for
+one embedder: if you change `EMBEDDER`, delete it and re-ingest. With
+TF-IDF, every ingest refits the vocabulary and re-embeds all chunks, which
+is quick at personal scale.
+
+Settings are read from a `.env` file next to `cli.py`; real environment
+variables take precedence over it.
 
 ## Tests
 

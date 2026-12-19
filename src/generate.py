@@ -26,8 +26,13 @@ SYSTEM_PROMPT = (
 )
 
 
+def _chunk_label(c: Chunk) -> str:
+    source = c.metadata.get("source")
+    return f"[Chunk {c.index} | {source}]" if source else f"[Chunk {c.index}]"
+
+
 def _format_context(chunks: List[Chunk]) -> str:
-    return "\n\n".join(f"[Chunk {c.index}] {c.text}" for c in chunks)
+    return "\n\n".join(f"{_chunk_label(c)} {c.text}" for c in chunks)
 
 
 class Generator:
@@ -41,10 +46,9 @@ class EchoGenerator(Generator):
     def generate(self, query: str, chunks: List[Chunk]) -> str:
         if not chunks:
             return "No relevant context found for that question."
-        lines = [f"(offline mode — showing retrieved context for: '{query}')\n"]
-        for c in chunks:
-            lines.append(f"[Chunk {c.index}] {c.text}")
-        return "\n\n".join(lines)
+        return f"(offline mode - showing retrieved context for: '{query}')\n\n" + _format_context(
+            chunks
+        )
 
 
 class OpenAIGenerator(Generator):
