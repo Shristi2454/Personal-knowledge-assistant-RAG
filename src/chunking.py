@@ -37,15 +37,47 @@ class Chunk:
 
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
+_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
+
+
+def is_heading(sentence: str) -> bool:
+    """True if `sentence` is a markdown heading line (e.g. '## Vector Stores')."""
+    return bool(_HEADING_RE.match(sentence))
+
+
+def _split_paragraph(paragraph: str) -> List[str]:
+    paragraph = re.sub(r"\s+", " ", paragraph).strip()
+    if not paragraph:
+        return []
+    return [s.strip() for s in _SENTENCE_SPLIT_RE.split(paragraph) if s.strip()]
 
 
 def split_sentences(text: str) -> List[str]:
-    """Lightweight sentence splitter (no external NLP model required)."""
-    text = re.sub(r"\s+", " ", text).strip()
-    if not text:
-        return []
-    sentences = _SENTENCE_SPLIT_RE.split(text)
-    return [s.strip() for s in sentences if s.strip()]
+    """
+    Lightweight sentence splitter (no external NLP model required).
+
+    Wrapped lines inside a paragraph are joined back together, but blank
+    lines and markdown heading lines are always boundaries. A heading has
+    no closing punctuation, so without this it would be glued onto the end
+    of the previous section's last sentence.
+    """
+    sentences: List[str] = []
+    paragraph: List[str] = []
+
+    def flush():
+        sentences.extend(_split_paragraph(" ".join(paragraph)))
+        paragraph.clear()
+
+    for line in text.splitlines():
+        if not line.strip():
+            flush()
+        elif is_heading(line):
+            flush()
+            sentences.append(line.strip())
+        else:
+            paragraph.append(line)
+    flush()
+    return sentences
 
 
 def fixed_size_chunk(text: str, chunk_size: int = 500, overlap: int = 50) -> List[Chunk]:
@@ -100,10 +132,27 @@ def semantic_chunk(
     idx = 0
 
     for i in range(1, len(sentences)):
+        # A heading always starts a new chunk, so it stays with the section
+        # it introduces. (Consecutive headings, e.g. a title followed by a
+        # section heading, are kept together rather than split apart.)
+        if is_heading(sentences[i]) and not all(is_heading(s) for s in current):
+            chunks.append(
+                Chunk(
+                    text=" ".join(current),
+                    index=idx,
+                    metadata={"strategy": "semantic", "n_sentences": len(current)},
+                )
+            )
+            idx += 1
+            current = [sentences[i]]
+            continue
+
         sim = _cosine_sim(vectors[i - 1], vectors[i])
         topic_shift = sim < similarity_threshold
         chunk_full = len(current) >= max_chunk_sentences
-        can_close = len(current) >= min_chunk_sentences
+        # Headings don't count towards the minimum, so a chunk is never just
+        # a heading plus a single sentence.
+        can_close = sum(not is_heading(s) for s in current) >= min_chunk_sentences
 
         if (topic_shift or chunk_full) and can_close:
             chunks.append(
