@@ -45,3 +45,30 @@ def test_semantic_chunk_handles_empty_text():
     embedder = TfidfEmbedder()
     chunks = semantic_chunk(" ", embedder)
     assert chunks == []
+
+
+MARKDOWN = """# Title
+
+First section sentence one. First section sentence two.
+This line is wrapped
+across two lines.
+
+## Second Section
+
+Second section sentence one. Second section sentence two.
+"""
+
+
+def test_split_sentences_keeps_headings_separate_and_joins_wrapped_lines():
+    sentences = split_sentences(MARKDOWN)
+    assert "# Title" in sentences
+    assert "## Second Section" in sentences
+    assert "This line is wrapped across two lines." in sentences
+
+
+def test_semantic_chunk_starts_new_chunk_at_heading():
+    chunks = semantic_chunk(MARKDOWN, TfidfEmbedder(), similarity_threshold=0.0)
+    # No chunk may end with a heading; the heading opens its own section.
+    for c in chunks:
+        assert not c.text.rstrip().endswith("Second Section")
+    assert any(c.text.startswith("## Second Section") for c in chunks)
